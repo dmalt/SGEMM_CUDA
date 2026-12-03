@@ -28,7 +28,7 @@ debug:
 	@cd $(BUILD_DIR) && $(CMAKE) -DCMAKE_BUILD_TYPE=Debug ..
 	@$(MAKE) -C $(BUILD_DIR)
 
-check:
+check: build
 	@'$(BUILD_DIR)/sgemm $(KERNEL) --check'
 
 clean:
