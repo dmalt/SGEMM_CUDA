@@ -436,9 +436,6 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   const uint tCol = threadIdx.x % tN;
   const uint tRow = threadIdx.x / tN;
 
-  const uint WM = 64;
-  const uint WN = 32;
-
   const uint iWarp = threadIdx.x / 32;
   // warp grid is BN / WN x BM / WM
   const uint wN = BN / WN; // number of warp tiles in a block tile along N; =4
