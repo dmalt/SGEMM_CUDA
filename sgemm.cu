@@ -174,16 +174,30 @@ std::optional<Mode> from_str(const std::string &s) {
   }
   return std::nullopt;
 }
-
+[[noreturn]] void usage(const char *prog) {
+  std::cerr
+      << "Usage: " << prog << " KERNEL_NUM [--run|--check|--bench] [--reps N]\n"
+      << "  KERNEL_NUM  0-" << MAX_KERNEL << " (0 = cuBLAS)\n"
+      << "  --run       one launch, no check (default)\n"
+      << "  --check     compare against cuBLAS\n"
+      << "  --bench     time --reps launches after a warm-up (default 50)\n";
+  exit(EXIT_FAILURE);
+}
 Config parse_args(int argc, char **argv) {
   if (argc < 2) {
     std::cerr << "Please select a kernel (range 0 - " << MAX_KERNEL
               << ", 0 for NVIDIA cuBLAS)" << std::endl;
-    exit(EXIT_FAILURE);
+    usage(argv[0]);
   }
 
   Config cfg;
-  cfg.kernel_num = std::stoi(argv[1]);
+  try {
+    cfg.kernel_num = std::stoi(argv[1]);
+  } catch (const std::exception &) {
+    std::cout << "Bad argument: " << argv[1] << std::endl;
+    usage(argv[0]);
+  }
+
   if (cfg.kernel_num < 0 || cfg.kernel_num > MAX_KERNEL) {
     std::cerr << "Please enter a valid kernel number (0-" << MAX_KERNEL << ")"
               << std::endl;
