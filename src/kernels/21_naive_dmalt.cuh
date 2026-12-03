@@ -450,18 +450,17 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
     for (int i = 0; i != globalLoadIter; ++i) {
       float4 tmp = reinterpret_cast<float4 *>(
-          &A[innerRowA * K + innerColA * 4 + i * ls])[0];
-      As[(innerColA * 4 + 0) * BM + innerRowA + i * ls] = tmp.x;
-      As[(innerColA * 4 + 1) * BM + innerRowA + i * ls] = tmp.y;
-      As[(innerColA * 4 + 2) * BM + innerRowA + i * ls] = tmp.z;
-      As[(innerColA * 4 + 3) * BM + innerRowA + i * ls] = tmp.w;
+          &A[(innerRowA + i) * K + innerColA * 4])[0];
+      As[(innerColA * 4 + 0) * BM + innerRowA + i] = tmp.x;
+      As[(innerColA * 4 + 1) * BM + innerRowA + i] = tmp.y;
+      As[(innerColA * 4 + 2) * BM + innerRowA + i] = tmp.z;
+      As[(innerColA * 4 + 3) * BM + innerRowA + i] = tmp.w;
 
-      reinterpret_cast<float4 *>(
-          &Bs[innerRowB * BN + innerColB * 4 + i * ls])[0] =
+      reinterpret_cast<float4 *>(&Bs[(innerRowB + i) * BN + innerColB * 4])[0] =
           reinterpret_cast<float4 *>(
-              &B[innerRowB * N + innerColB * 4 + i * ls])[0];
-      __syncthreads();
+              &B[(innerRowB + i) * N + innerColB * 4])[0];
     }
+    __syncthreads();
     A += BK;
     B += BK * N;
 
