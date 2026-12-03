@@ -427,14 +427,10 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   int totalResultsBlocktile = BM * BN;
   int numThreadsBlocktile = totalResultsBlocktile / (TM * TN);
 
-  const uint tN =
-      BN / TN; // former k, =16, number of thread tiles in a block tile
+  const uint tN = BN / TN; // number of thread tiles in a block tile; =16
 
   const uint bkRow = blockIdx.y;
   const uint bkCol = blockIdx.x;
-
-  const uint tCol = threadIdx.x % tN;
-  const uint tRow = threadIdx.x / tN;
 
   const uint iWarp = threadIdx.x / 32;
   // warp grid is BN / WN x BM / WM
@@ -448,7 +444,6 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   const uint LM = 8;
   const uint lRow = iLane / LN;
   const uint lCol = iLane % LN;
-  const uint lN = WN / LN;
 
   const uint innerColA = threadIdx.x % (BK / 4);
   const uint innerRowA = threadIdx.x / (BK / 4);
@@ -460,7 +455,6 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   C += bkRow * N * BM + bkCol * BN;
   const uint ls = 4;             // load stride
   const uint ltN = WN / ls / LN; // num of lane tiles in a warp tile along N; =2
-  const uint ltM = WM / ls / LM; // num of lane tiles in a warp tile along M; =2
 
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
     float4 tmp =
