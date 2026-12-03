@@ -6,6 +6,7 @@
 #include <optional>
 #include <runner.cuh>
 #include <vector>
+#include <cstdlib>
 
 #define cudaCheck(err) (cudaCheck(err, __FILE__, __LINE__))
 
