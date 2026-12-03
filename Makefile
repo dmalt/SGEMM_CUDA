@@ -1,4 +1,4 @@
-.PHONY: all build debug check clean profile bench cuobjdump rsession rclone rsetup rprofile rcheck
+.PHONY: all build debug check clean profile bench rsession rclone rsetup rprofile rcheck
 
 CMAKE := cmake
 
