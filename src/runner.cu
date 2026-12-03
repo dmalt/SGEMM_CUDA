@@ -518,6 +518,21 @@ void runSgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
+void runSgemmWarptilingWideBKDmalt(int M, int N, int K, float alpha, float *A,
+                             float *B, float beta, float *C) {
+  const uint BK = 16;
+  const uint TM = 8;
+  const uint TN = 8;
+  const uint BM = 128;
+  const uint BN = 128;
+  constexpr uint WM = 64;
+  constexpr uint WN = 32;
+  dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
+  dim3 blockDim((BM * BN) / (TM * TN));
+  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, TM, TN>
+      <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+}
+
 void runSgemmResolveBankExtraCol(int M, int N, int K, float alpha, float *A,
                                  float *B, float beta, float *C) {
   const uint BK = 8;
@@ -852,6 +867,9 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
     break;
   case 40:
     runSgemmWarptilingDmalt(M, N, K, alpha, A, B, beta, C);
+    break;
+  case 41:
+    runSgemmWarptilingWideBKDmalt(M, N, K, alpha, A, B, beta, C);
     break;
   default:
     throw std::invalid_argument("Unknown kernel number");
