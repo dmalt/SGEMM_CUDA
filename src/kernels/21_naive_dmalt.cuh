@@ -340,7 +340,6 @@ __global__ void sgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
   float regTN[TN] = {0.0};
 
   int totalResultsBlocktile = BM * BN;
-  int numThreadsBlocktile = totalResultsBlocktile / (TM * TN);
 
   const uint k = BN / TN;
 
@@ -425,9 +424,6 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   float regTN[TN] = {0.0};
 
   int totalResultsBlocktile = BM * BN;
-  int numThreadsBlocktile = totalResultsBlocktile / (TM * TN);
-
-  const uint tN = BN / TN; // number of thread tiles in a block tile; =16
 
   const uint bkRow = blockIdx.y;
   const uint bkCol = blockIdx.x;
@@ -441,7 +437,6 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   const uint iLane = threadIdx.x % 32;
   // lanes are organized as a 8 x 4 block
   const uint LN = 4;
-  const uint LM = 8;
   const uint lRow = iLane / LN;
   const uint lCol = iLane % LN;
 
