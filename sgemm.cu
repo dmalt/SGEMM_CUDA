@@ -10,7 +10,7 @@
 #define cudaCheck(err) (cudaCheck(err, __FILE__, __LINE__))
 
 const std::string errLogFile = "matrixValidationFailure.txt";
-const int MAX_KERNEL = 39;
+const int MAX_KERNEL = 50;
 
 // cuBLAS FLOPs ceiling is reached at 8192
 // const std::vector<int> SIZE = {128, 256, 512, 1024, 2048, 4096};
