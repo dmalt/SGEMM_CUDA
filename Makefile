@@ -28,6 +28,9 @@ debug:
 	@cd $(BUILD_DIR) && $(CMAKE) -DCMAKE_BUILD_TYPE=Debug ..
 	@$(MAKE) -C $(BUILD_DIR)
 
+check:
+	@'$(BUILD_DIR)/sgemm $(KERNEL) --check'
+
 clean:
 	@rm -rf $(BUILD_DIR)
 
@@ -54,4 +57,6 @@ rprofile:
 	@colab download -s $(SESSION) \
 		"$(RDIR)/benchmark_results/$(PREFIX)kernel_$(KERNEL).ncu-rep" \
 		"benchmark_results/$(PREFIX)kernel_$(KERNEL).ncu-rep"
+rcheck:
+	@$(SSH) 'cd $(RDIR) && make check KERNEL=$(KERNEL)'
 
