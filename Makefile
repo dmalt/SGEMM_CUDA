@@ -52,13 +52,13 @@ rsession:
 rclone:
 	@$(SSH) "rm -rf $(RDIR) && git clone $(REPO_URL) $(RDIR)"
 rsetup: rsession rclone
-rprofile:
-	@$(SSH) 'cd $(RDIR) && echo Current commit: `git log -1 --oneline`'
+rprofile: rshowcommit
 	@$(SSH) 'cd $(RDIR) && make profile KERNEL=$(KERNEL) PREFIX=$(PREFIX)'
 	@colab download -s $(SESSION) \
 		"$(RDIR)/benchmark_results/$(PREFIX)kernel_$(KERNEL).ncu-rep" \
 		"benchmark_results/$(PREFIX)kernel_$(KERNEL).ncu-rep"
-rcheck:
-	@$(SSH) 'cd $(RDIR) && echo Current commit: `git log -1 --oneline`'
+rcheck: rshowcommit
 	@$(SSH) 'cd $(RDIR) && make check KERNEL=$(KERNEL)'
+rshowcommit:
+	@$(SSH) 'cd $(RDIR) && echo Current commit: `git log -1 --oneline`'
 
