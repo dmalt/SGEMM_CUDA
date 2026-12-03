@@ -254,6 +254,7 @@ int main(int argc, char **argv) {
               << ", beta: " << beta << std::endl;
     if (cfg.mode == Mode::Check) {
       check_correct(m, n, k, alpha, beta, md, mh, handle, cfg.kernel_num);
+      std::cout << "Kernel " << cfg.kernel_num << "is OK." << std::endl;
     } else if (cfg.mode == Mode::Bench) {
       benchmark(m, n, k, alpha, beta, md, mh, handle, cfg.kernel_num, cfg.reps);
     } else if (cfg.mode == Mode::Run) {
