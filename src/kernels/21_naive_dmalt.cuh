@@ -441,21 +441,27 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   A += bkRow * K * BM;
   B += bkCol * BN;
   C += bkRow * N * BM + bkCol * BN;
-  const uint ls = 4;             // load stride
-  const uint ltN = WN / ls / LN; // num of lane tiles in a warp tile along N; =2
+  constexpr uint ls = 4; // load stride
+  constexpr uint ltN =
+      WN / ls / LN; // num of lane tiles in a warp tile along N; =2
+
+  constexpr uint globalLoadIter = BK * TN * TM / BN / ls;
 
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
-    float4 tmp =
-        reinterpret_cast<float4 *>(&A[innerRowA * K + innerColA * 4])[0];
-    As[(innerColA * 4 + 0) * BM + innerRowA] = tmp.x;
-    As[(innerColA * 4 + 1) * BM + innerRowA] = tmp.y;
-    As[(innerColA * 4 + 2) * BM + innerRowA] = tmp.z;
-    As[(innerColA * 4 + 3) * BM + innerRowA] = tmp.w;
+    for (int i = 0; i != globalLoadIter; ++i) {
+      float4 tmp = reinterpret_cast<float4 *>(
+          &A[innerRowA * K + innerColA * 4 + i * ls])[0];
+      As[(innerColA * 4 + 0) * BM + innerRowA + i * ls] = tmp.x;
+      As[(innerColA * 4 + 1) * BM + innerRowA + i * ls] = tmp.y;
+      As[(innerColA * 4 + 2) * BM + innerRowA + i * ls] = tmp.z;
+      As[(innerColA * 4 + 3) * BM + innerRowA + i * ls] = tmp.w;
 
-    reinterpret_cast<float4 *>(&Bs[innerRowB * BN + innerColB * 4])[0] =
-        reinterpret_cast<float4 *>(&B[innerRowB * N + innerColB * 4])[0];
-    __syncthreads();
-
+      reinterpret_cast<float4 *>(
+          &Bs[innerRowB * BN + innerColB * 4 + i * ls])[0] =
+          reinterpret_cast<float4 *>(
+              &B[innerRowB * N + innerColB * 4 + i * ls])[0];
+      __syncthreads();
+    }
     A += BK;
     B += BK * N;
 
