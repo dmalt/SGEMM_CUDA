@@ -140,7 +140,7 @@ void benchmark(int m, int n, int k, float alpha, float beta, MatricesDevice &md,
   cudaEventElapsedTime(&elapsed_time, beg, end);
   elapsed_time /= 1000.; // Convert to seconds
 
-  long flops = 2 * m * n * k;
+  long flops = 2L * m * n * k;  // convert to long first to avoid overflow
   printf("Average elapsed time: (%7.6f) s, performance: (%7.1f) GFLOPS. size: "
          "(%d).\n",
          elapsed_time / repeat_times,
