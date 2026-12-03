@@ -415,7 +415,7 @@ __global__ void sgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
 // k40
 template <const uint BM, const uint BN, const uint BK, const uint TM,
           const uint TN>
-__global__ void warpTilingDmalt(int M, int N, int K, float alpha, float *A,
+__global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
                                 float *B, float beta, float *C) {
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
