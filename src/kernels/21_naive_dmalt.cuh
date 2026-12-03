@@ -339,8 +339,6 @@ __global__ void sgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
   float regTM[TM] = {0.0};
   float regTN[TN] = {0.0};
 
-  int totalResultsBlocktile = BM * BN;
-
   const uint k = BN / TN;
 
   const uint bkRow = blockIdx.y;
@@ -422,8 +420,6 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   float threadResults[TM * TN] = {0.0};
   float regTM[TM] = {0.0};
   float regTN[TN] = {0.0};
-
-  int totalResultsBlocktile = BM * BN;
 
   const uint bkRow = blockIdx.y;
   const uint bkCol = blockIdx.x;
