@@ -261,7 +261,6 @@ __global__ void sgemmVectorizeDmalt(int M, int N, int K, float alpha, float *A,
   float regTN[TN] = {0.0};
 
   int totalResultsBlocktile = BM * BN;
-  int numThreadsBlocktile = totalResultsBlocktile / (TM * TN);
 
   const uint k = BN / TN;
 
