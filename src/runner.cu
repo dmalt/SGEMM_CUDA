@@ -503,6 +503,21 @@ void runSgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
   }
 }
 
+void runSgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
+                             float *B, float beta, float *C) {
+  const uint BK = 8;
+  const uint TM = 8;
+  const uint TN = 8;
+  const uint BM = 128;
+  const uint BN = 128;
+  constexpr uint WM = 64;
+  constexpr uint WN = 32;
+  dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
+  dim3 blockDim((BM * BN) / (TM * TN));
+  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, TM, TN>
+      <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+}
+
 void runSgemmResolveBankExtraCol(int M, int N, int K, float alpha, float *A,
                                  float *B, float beta, float *C) {
   const uint BK = 8;
@@ -627,53 +642,6 @@ void runSgemmWarptiling(int M, int N, int K, float alpha, float *A, float *B,
   dim3 gridDim(CEIL_DIV(N, K10_BN), CEIL_DIV(M, K10_BM));
   sgemmWarptiling<K10_BM, K10_BN, K10_BK, K10_WM, K10_WN, K10_WNITER, K10_TM,
                   K10_TN, K10_NUM_THREADS>
-      <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-}
-
-void runSgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
-                             float *B, float beta, float *C) {
-  constexpr uint NUM_THREADS = 128;
-  constexpr uint BN = 128;
-  constexpr uint BM = 128;
-  constexpr uint BK = 16;
-  constexpr uint WN = 64;
-  constexpr uint WM = 64;
-  constexpr uint WNITER = 4;
-  constexpr uint TN = 4;
-  constexpr uint TM = 8;
-  dim3 blockDim(NUM_THREADS);
-
-  constexpr uint NUM_WARPS = NUM_THREADS / 32;
-
-  // warptile in threadblocktile
-  static_assert((BN % WN == 0) and (BM % WM == 0));
-  static_assert((BN / WN) * (BM / WM) == NUM_WARPS);
-
-  // threads in warpsubtile
-  static_assert((WM * WN) % (WARPSIZE * TM * TN * WNITER) == 0);
-  constexpr uint WMITER = (WM * WN) / (32 * TM * TN * WNITER);
-  // warpsubtile in warptile
-  static_assert((WM % WMITER == 0) and (WN % WNITER == 0));
-
-  static_assert((NUM_THREADS * 4) % BK == 0,
-                "NUM_THREADS*4 must be multiple of BK to avoid quantization "
-                "issues during GMEM->SMEM tiling (loading only parts of the "
-                "final row of Bs during each iteraion)");
-  static_assert((NUM_THREADS * 4) % BN == 0,
-                "NUM_THREADS*4 must be multiple of K9_BN to avoid quantization "
-                "issues during GMEM->SMEM tiling (loading only parts of the "
-                "final row of As during each iteration)");
-  static_assert(BN % (16 * TN) == 0,
-                "BN must be a multiple of 16*TN to avoid quantization effects");
-  static_assert(BM % (16 * TM) == 0,
-                "BM must be a multiple of 16*TM to avoid quantization effects");
-  static_assert((BM * BK) % (4 * NUM_THREADS) == 0,
-                "BM*BK must be a multiple of 4*256 to vectorize loads");
-  static_assert((BN * BK) % (4 * NUM_THREADS) == 0,
-                "BN*BK must be a multiple of 4*256 to vectorize loads");
-
-  dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
-  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, WNITER, TM, TN, NUM_THREADS>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 

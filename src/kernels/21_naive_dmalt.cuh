@@ -413,10 +413,10 @@ __global__ void sgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
 }
 
 // k40
-template <const uint BM, const uint BN, const uint BK, const uint TM,
-          const uint TN>
+template <const uint BM, const uint BN, const uint BK, const uint WM,
+          const uint WN, const uint TM, const uint TN>
 __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
-                                float *B, float beta, float *C) {
+                                     float *B, float beta, float *C) {
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
 
@@ -485,7 +485,7 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
         regTM[iTM] = As[iDot * BM + wRow * WM + lRow * TM + iTM];
       }
       for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
-        #pragma unroll
+#pragma unroll
         for (int i = 0; i < ls; ++i) {
           regTN[ltCol * ls + i] =
               Bs[iDot * BN + wCol * WN + ltCol * ls * LN + lCol * ls + i];
