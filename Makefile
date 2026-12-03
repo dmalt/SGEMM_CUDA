@@ -1,4 +1,4 @@
-.PHONY: all build debug clean profile bench cuobjdump rsession rclone rsetup
+.PHONY: all build debug check clean profile bench cuobjdump rsession rclone rsetup rprofile rcheck
 
 CMAKE := cmake
 
@@ -13,7 +13,7 @@ SSH := ssh -o ProxyCommand='colab ssh --proxy-mode -s $(SESSION)' \
 	   root@colab
 GPU := T4
 RDIR := /content/sgemm
-REPO_URL := https://github.com/dmalt/SGEMM_CUDA.git 
+REPO_URL := https://github.com/dmalt/SGEMM_CUDA.git
 
 all: build
 
@@ -29,7 +29,7 @@ debug:
 	@$(MAKE) -C $(BUILD_DIR)
 
 check: build
-	@'$(BUILD_DIR)/sgemm $(KERNEL) --check'
+	@$(BUILD_DIR)/sgemm $(KERNEL) --check
 
 clean:
 	@rm -rf $(BUILD_DIR)
