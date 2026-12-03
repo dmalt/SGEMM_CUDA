@@ -673,7 +673,7 @@ void runSgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
                 "BN*BK must be a multiple of 4*256 to vectorize loads");
 
   dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
-  sgemmWarptiling<BM, BN, BK, WM, WN, WNITER, TM, TN, NUM_THREADS>
+  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, WNITER, TM, TN, NUM_THREADS>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
