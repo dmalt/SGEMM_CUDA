@@ -486,10 +486,10 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
     }
     __syncthreads();
   }
-  for (int iTM = 0; iTM < TM; iTM += 1) {
-    int r = wRow * WM + lRow * TM + iTM;
-    for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
-      int c = wCol * WN + ltCol * ls * LN + lCol * ls;
+  for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
+    uint c = wCol * WN + ltCol * ls * LN + lCol * ls;
+    for (int iTM = 0; iTM < TM; iTM += 1) {
+      uint r = wRow * WM + lRow * TM + iTM;
       float4 tmp = reinterpret_cast<float4 *>(&C[r * N + c])[0];
       tmp.x = alpha * threadResults[iTM * TN + ltCol * ls + 0] + beta * tmp.x;
       tmp.y = alpha * threadResults[iTM * TN + ltCol * ls + 1] + beta * tmp.y;
