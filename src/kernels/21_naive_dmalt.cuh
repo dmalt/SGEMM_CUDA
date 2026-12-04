@@ -451,15 +451,18 @@ __global__ void __launch_bounds__((BM * BN) / ((WM / LM) * (WN / LN)),
   C += bkRow * N * BM + bkCol * BN;
 
   constexpr uint globalLoadIter = BK * TN * TM / BN / ls;
+  // A rows covered by one pass of all threads (k10-style strided mapping)
+  constexpr uint rowStrideA = (BM * BN) / (TM * TN) / (BK / ls);
 
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
     for (int i = 0; i != globalLoadIter; ++i) {
-      float4 tmp = reinterpret_cast<float4 *>(
-          &A[(innerRowA * globalLoadIter + i) * K + innerColA * 4])[0];
-      As[(innerColA * 4 + 0) * BM + innerRowA * globalLoadIter + i] = tmp.x;
-      As[(innerColA * 4 + 1) * BM + innerRowA * globalLoadIter + i] = tmp.y;
-      As[(innerColA * 4 + 2) * BM + innerRowA * globalLoadIter + i] = tmp.z;
-      As[(innerColA * 4 + 3) * BM + innerRowA * globalLoadIter + i] = tmp.w;
+      const uint rowA = innerRowA + i * rowStrideA;
+      float4 tmp =
+          reinterpret_cast<float4 *>(&A[rowA * K + innerColA * 4])[0];
+      As[(innerColA * 4 + 0) * BM + rowA] = tmp.x;
+      As[(innerColA * 4 + 1) * BM + rowA] = tmp.y;
+      As[(innerColA * 4 + 2) * BM + rowA] = tmp.z;
+      As[(innerColA * 4 + 3) * BM + rowA] = tmp.w;
 
       reinterpret_cast<float4 *>(
           &Bs[(innerRowB * globalLoadIter + i) * BN + innerColB * 4])[0] =
