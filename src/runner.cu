@@ -554,6 +554,25 @@ void runSgemmWarptilingWideWarptileDmalt(int M, int N, int K, float alpha,
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
+void runSgemmWarptilingWideWarptileDmalt2(int M, int N, int K, float alpha,
+                                          float *A, float *B, float beta,
+                                          float *C) {
+  const uint BK = 16;
+  // lane tile is one subtile of a warptile. It's how the lanes of one
+  // warp are organized for the fixed 'when' indices
+  const uint LM = 8;
+  const uint LN = 4;
+  static_assert(LM * LN == 32, "Lane tile must be exactly 32 elements (warp)");
+  const uint BM = 128;
+  const uint BN = 128;
+  constexpr uint WM = 64;
+  constexpr uint WN = 64;
+  dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
+  dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
+  sgemmWarptilingDmalt2<BM, BN, BK, WM, WN, LM, LN>
+      <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+}
+
 void runSgemmResolveBankExtraCol(int M, int N, int K, float alpha, float *A,
                                  float *B, float beta, float *C) {
   const uint BK = 8;
@@ -894,6 +913,9 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
     break;
   case 42:
     runSgemmWarptilingWideWarptileDmalt(M, N, K, alpha, A, B, beta, C);
+    break;
+  case 43:
+    runSgemmWarptilingWideWarptileDmalt2(M, N, K, alpha, A, B, beta, C);
     break;
   default:
     throw std::invalid_argument("Unknown kernel number");

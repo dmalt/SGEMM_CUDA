@@ -499,6 +499,115 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
     }
   }
 }
+
+// k43
+template <const uint BM, const uint BN, const uint BK, const uint WM,
+          const uint WN, const uint LM, const uint LN>
+__global__ void sgemmWarptilingDmalt2(int M, int N, int K, float alpha,
+                                      float *A, float *B, float beta,
+                                      float *C) {
+  __shared__ float As[BM * BK];
+  __shared__ float Bs[BK * BN];
+
+  constexpr uint TM = WM / LM;
+  constexpr uint TN = WN / LN;
+
+  float threadResults[TM * TN] = {0.0};
+  float regTM[TM] = {0.0};
+  float regTN[TN] = {0.0};
+
+  const uint bkRow = blockIdx.y;
+  const uint bkCol = blockIdx.x;
+
+  const uint iWarp = threadIdx.x / 32;
+  // warp grid is BN / WN x BM / WM
+  const uint wN = BN / WN; // number of warp tiles in a block tile along N
+  const uint wCol = iWarp % wN;
+  const uint wRow = iWarp / wN;
+
+  const uint iLane = threadIdx.x % 32;
+  const uint lRow = iLane / LN;
+  const uint lCol = iLane % LN;
+
+  constexpr uint ls = 4; // load stride
+  constexpr uint ltN =
+      WN / ls / LN; // num of lane tiles in a warp tile along N; =4
+
+  const uint innerColA = threadIdx.x % (BK / ls);
+  const uint innerRowA = threadIdx.x / (BK / ls);
+  const uint innerColB = threadIdx.x % (BN / ls);
+  const uint innerRowB = threadIdx.x / (BN / ls);
+
+  A += bkRow * K * BM;
+  B += bkCol * BN;
+  C += bkRow * N * BM + bkCol * BN;
+
+  constexpr uint globalLoadIter = BK * TN * TM / BN / ls;
+  const uint qSwap = (iLane / 8) & 1;
+
+  for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
+    for (int i = 0; i != globalLoadIter; ++i) {
+      float4 tmp = reinterpret_cast<float4 *>(
+          &A[(innerRowA * globalLoadIter + i) * K + innerColA * 4])[0];
+      As[(innerColA * 4 + 0) * BM + innerRowA * globalLoadIter + i] = tmp.x;
+      As[(innerColA * 4 + 1) * BM + innerRowA * globalLoadIter + i] = tmp.y;
+      As[(innerColA * 4 + 2) * BM + innerRowA * globalLoadIter + i] = tmp.z;
+      As[(innerColA * 4 + 3) * BM + innerRowA * globalLoadIter + i] = tmp.w;
+
+      reinterpret_cast<float4 *>(
+          &Bs[(innerRowB * globalLoadIter + i) * BN + innerColB * 4])[0] =
+          reinterpret_cast<float4 *>(
+              &B[(innerRowB * globalLoadIter + i) * N + innerColB * 4])[0];
+    }
+    __syncthreads();
+    A += BK;
+    B += BK * N;
+
+    for (int iDot = 0; iDot < BK; ++iDot) {
+      for (int iTM = 0; iTM < TM; ++iTM) {
+        regTM[iTM] = As[iDot * BM + wRow * WM + lRow * TM + iTM];
+      }
+      for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
+        // for warp quarters 1 and 3 we swap the odd and even lane tiles to
+        // reduce wavefronts by allowing the merges. The idea is based on the
+        // following:
+        // 1. LDS.128 is performed in 4 quarter-warps
+        // 2. Quarter-warps could be merged into 1 wavefront if they read from
+        // different banks. This is to be confirmed.
+        // 3. Within the quarter-warp the broadcasts work as usual
+        // 4. Between the quarters reading the same element is not broadcast
+        // anymore So the idea is for quarters 1 and 3 to read the different 16
+        // elements to enable merges (0, 1) and (2, 3). If the fix works, we
+        // expect 4 -> 2 wavefronts reduction per the Bs load.
+        int p = ltCol ^ qSwap;
+#pragma unroll
+        for (int i = 0; i < ls; ++i) {
+          regTN[ltCol * ls + i] =
+              Bs[iDot * BN + wCol * WN + p * ls * LN + lCol * ls + i];
+        }
+      }
+      for (int iTM = 0; iTM < TM; ++iTM) {
+        for (int iTN = 0; iTN < TN; ++iTN) {
+          threadResults[iTM * TN + iTN] += regTM[iTM] * regTN[iTN];
+        }
+      }
+    }
+    __syncthreads();
+  }
+  for (int iTM = 0; iTM < TM; iTM += 1) {
+    int r = wRow * WM + lRow * TM + iTM;
+    for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
+      int p = ltCol ^ qSwap;
+      int c = wCol * WN + p * ls * LN + lCol * ls;
+      float4 tmp = reinterpret_cast<float4 *>(&C[r * N + c])[0];
+      tmp.x = alpha * threadResults[iTM * TN + ltCol * ls + 0] + beta * tmp.x;
+      tmp.y = alpha * threadResults[iTM * TN + ltCol * ls + 1] + beta * tmp.y;
+      tmp.z = alpha * threadResults[iTM * TN + ltCol * ls + 2] + beta * tmp.z;
+      tmp.w = alpha * threadResults[iTM * TN + ltCol * ls + 3] + beta * tmp.w;
+      reinterpret_cast<float4 *>(&C[r * N + c])[0] = tmp;
+    }
+  }
+}
 // ---------------------------------------------------------------------------
 // Experiment: how much of kernel 25's win comes from compile-time geometry
 // (full unroll + immediate shared offsets) rather than from data locality?
