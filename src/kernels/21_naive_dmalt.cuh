@@ -507,12 +507,14 @@ __global__ void __launch_bounds__((BM * BN) / ((WM / LM) * (WN / LN)),
   }
 }
 
-// k43
+// k43: k42 with the quarter-warp shape remapped (LDS.128 wavefront test)
 template <const uint BM, const uint BN, const uint BK, const uint WM,
-          const uint WN, const uint LM, const uint LN>
-__global__ void sgemmWarptilingDmalt2(int M, int N, int K, float alpha,
-                                      float *A, float *B, float beta,
-                                      float *C) {
+          const uint WN, const uint LM, const uint LN,
+          const uint MIN_BLOCKS = 1>
+__global__ void __launch_bounds__((BM * BN) / ((WM / LM) * (WN / LN)),
+                                  MIN_BLOCKS)
+    sgemmWarptilingDmalt2(int M, int N, int K, float alpha, float *A, float *B,
+                         float beta, float *C) {
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
 
@@ -533,8 +535,16 @@ __global__ void sgemmWarptilingDmalt2(int M, int N, int K, float alpha,
   const uint wRow = iWarp / wN;
 
   const uint iLane = threadIdx.x % 32;
-  const uint lRow = iLane / LN;
-  const uint lCol = iLane % LN;
+  // Same 8x4 lane grid as k42, but each quarter-warp (8 consecutive lanes)
+  // covers 4 rows x 2 cols instead of 2 rows x 4 cols:
+  //   lane bits: b0 -> lCol bit0, b1 b2 -> lRow bits 0-1,
+  //              b3 -> lCol bit1, b4    -> lRow bit2.
+  // Hypothesis: quarters pair into one LDS.128 wavefront only when each reads
+  // <= 2 distinct float4. Predicts Bs 4 -> 2 and As 2 -> 4 wavefronts per
+  // LDS.128, i.e. 20 -> 16 per warp per iDot.
+  static_assert(LM == 8 && LN == 4, "lane remap assumes an 8x4 lane grid");
+  const uint lCol = (iLane & 1) | (((iLane >> 3) & 1) << 1);
+  const uint lRow = ((iLane >> 1) & 3) | (((iLane >> 4) & 1) << 2);
 
   constexpr uint ls = 4; // load stride
   constexpr uint ltN =
@@ -550,21 +560,24 @@ __global__ void sgemmWarptilingDmalt2(int M, int N, int K, float alpha,
   C += bkRow * N * BM + bkCol * BN;
 
   constexpr uint globalLoadIter = BK * TN * TM / BN / ls;
-  const uint qSwap = (iLane / 8) & 1;
+  // A rows covered by one pass of all threads (k10-style strided mapping)
+  constexpr uint rowStrideA = (BM * BN) / (TM * TN) / (BK / ls);
+  // B rows covered by one pass of all threads
+  constexpr uint rowStrideB = (BM * BN) / (TM * TN) / (BN / ls);
 
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
     for (int i = 0; i != globalLoadIter; ++i) {
-      float4 tmp = reinterpret_cast<float4 *>(
-          &A[(innerRowA * globalLoadIter + i) * K + innerColA * 4])[0];
-      As[(innerColA * 4 + 0) * BM + innerRowA * globalLoadIter + i] = tmp.x;
-      As[(innerColA * 4 + 1) * BM + innerRowA * globalLoadIter + i] = tmp.y;
-      As[(innerColA * 4 + 2) * BM + innerRowA * globalLoadIter + i] = tmp.z;
-      As[(innerColA * 4 + 3) * BM + innerRowA * globalLoadIter + i] = tmp.w;
+      const uint rowA = innerRowA + i * rowStrideA;
+      float4 tmp =
+          reinterpret_cast<float4 *>(&A[rowA * K + innerColA * 4])[0];
+      As[(innerColA * 4 + 0) * BM + rowA] = tmp.x;
+      As[(innerColA * 4 + 1) * BM + rowA] = tmp.y;
+      As[(innerColA * 4 + 2) * BM + rowA] = tmp.z;
+      As[(innerColA * 4 + 3) * BM + rowA] = tmp.w;
 
-      reinterpret_cast<float4 *>(
-          &Bs[(innerRowB * globalLoadIter + i) * BN + innerColB * 4])[0] =
-          reinterpret_cast<float4 *>(
-              &B[(innerRowB * globalLoadIter + i) * N + innerColB * 4])[0];
+      const uint rowB = innerRowB + i * rowStrideB;
+      reinterpret_cast<float4 *>(&Bs[rowB * BN + innerColB * 4])[0] =
+          reinterpret_cast<float4 *>(&B[rowB * N + innerColB * 4])[0];
     }
     __syncthreads();
     A += BK;
@@ -575,22 +588,10 @@ __global__ void sgemmWarptilingDmalt2(int M, int N, int K, float alpha,
         regTM[iTM] = As[iDot * BM + wRow * WM + lRow * TM + iTM];
       }
       for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
-        // for warp quarters 1 and 3 we swap the odd and even lane tiles to
-        // reduce wavefronts by allowing the merges. The idea is based on the
-        // following:
-        // 1. LDS.128 is performed in 4 quarter-warps
-        // 2. Quarter-warps could be merged into 1 wavefront if they read from
-        // different banks. This is to be confirmed.
-        // 3. Within the quarter-warp the broadcasts work as usual
-        // 4. Between the quarters reading the same element is not broadcast
-        // anymore So the idea is for quarters 1 and 3 to read the different 16
-        // elements to enable merges (0, 1) and (2, 3). If the fix works, we
-        // expect 4 -> 2 wavefronts reduction per the Bs load.
-        int p = ltCol ^ qSwap;
 #pragma unroll
         for (int i = 0; i < ls; ++i) {
           regTN[ltCol * ls + i] =
-              Bs[iDot * BN + wCol * WN + p * ls * LN + lCol * ls + i];
+              Bs[iDot * BN + wCol * WN + ltCol * ls * LN + lCol * ls + i];
         }
       }
       for (int iTM = 0; iTM < TM; ++iTM) {
@@ -601,11 +602,10 @@ __global__ void sgemmWarptilingDmalt2(int M, int N, int K, float alpha,
     }
     __syncthreads();
   }
-  for (int iTM = 0; iTM < TM; iTM += 1) {
-    int r = wRow * WM + lRow * TM + iTM;
-    for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
-      int p = ltCol ^ qSwap;
-      int c = wCol * WN + p * ls * LN + lCol * ls;
+  for (int ltCol = 0; ltCol < ltN; ++ltCol) { // lane tile column
+    uint c = wCol * WN + ltCol * ls * LN + lCol * ls;
+    for (int iTM = 0; iTM < TM; iTM += 1) {
+      uint r = wRow * WM + lRow * TM + iTM;
       float4 tmp = reinterpret_cast<float4 *>(&C[r * N + c])[0];
       tmp.x = alpha * threadResults[iTM * TN + ltCol * ls + 0] + beta * tmp.x;
       tmp.y = alpha * threadResults[iTM * TN + ltCol * ls + 1] + beta * tmp.y;
