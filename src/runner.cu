@@ -538,7 +538,7 @@ void runSgemmWarptilingWideWarptileDmalt(int M, int N, int K, float alpha,
                                          float *C) {
   const uint BK = 16;
   const uint TM = 8;
-  const uint TN = 8;
+  const uint TN = 16;
   const uint BM = 128;
   const uint BN = 128;
   constexpr uint WM = 64;
