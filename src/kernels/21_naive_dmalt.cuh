@@ -453,6 +453,8 @@ __global__ void __launch_bounds__((BM * BN) / ((WM / LM) * (WN / LN)),
   constexpr uint globalLoadIter = BK * TN * TM / BN / ls;
   // A rows covered by one pass of all threads (k10-style strided mapping)
   constexpr uint rowStrideA = (BM * BN) / (TM * TN) / (BK / ls);
+  // B rows covered by one pass of all threads
+  constexpr uint rowStrideB = (BM * BN) / (TM * TN) / (BN / ls);
 
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
     for (int i = 0; i != globalLoadIter; ++i) {
@@ -464,10 +466,9 @@ __global__ void __launch_bounds__((BM * BN) / ((WM / LM) * (WN / LN)),
       As[(innerColA * 4 + 2) * BM + rowA] = tmp.z;
       As[(innerColA * 4 + 3) * BM + rowA] = tmp.w;
 
-      reinterpret_cast<float4 *>(
-          &Bs[(innerRowB * globalLoadIter + i) * BN + innerColB * 4])[0] =
-          reinterpret_cast<float4 *>(
-              &B[(innerRowB * globalLoadIter + i) * N + innerColB * 4])[0];
+      const uint rowB = innerRowB + i * rowStrideB;
+      reinterpret_cast<float4 *>(&Bs[rowB * BN + innerColB * 4])[0] =
+          reinterpret_cast<float4 *>(&B[rowB * N + innerColB * 4])[0];
     }
     __syncthreads();
     A += BK;
