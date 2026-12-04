@@ -515,7 +515,7 @@ void runSgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   constexpr uint WN = 32;
   dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
   dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
-  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, TM, TN>
+  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, LM, LN>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
@@ -531,7 +531,7 @@ void runSgemmWarptilingWideBKDmalt(int M, int N, int K, float alpha, float *A,
   constexpr uint WN = 32;
   dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
   dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
-  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, TM, TN>
+  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, LM, LN>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 

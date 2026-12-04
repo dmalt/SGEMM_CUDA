@@ -415,7 +415,7 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
   __shared__ float Bs[BK * BN];
 
   constexpr uint TM = WM / LM;
-  constexpr uint TN = WM / LN;
+  constexpr uint TN = WN / LN;
 
   float threadResults[TM * TN] = {0.0};
   float regTM[TM] = {0.0};
