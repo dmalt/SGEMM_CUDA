@@ -48,6 +48,11 @@ int main(int argc, char *argv[]) {
 
   stat = cublasCreate(&handle); // initialize CUBLAS context
 
+  if (stat != CUBLAS_STATUS_SUCCESS) {
+    fprintf(stderr, "cublasCreate failed\n");
+    return EXIT_FAILURE;
+  }
+
   cudaMemcpy(d_a, a, m * k * sizeof(float), cudaMemcpyHostToDevice);
   cudaMemcpy(d_b, b, k * n * sizeof(float), cudaMemcpyHostToDevice);
   cudaMemcpy(d_c, c, m * n * sizeof(float), cudaMemcpyHostToDevice);
@@ -82,7 +87,10 @@ int main(int argc, char *argv[]) {
 
   stat = cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, n, m, k, &alpha, d_b, n,
                      d_a, k, &beta, d_c, n);
-
+  if (stat != CUBLAS_STATUS_SUCCESS) {
+    fprintf(stderr, "cublasSgemm failed\n");
+    return EXIT_FAILURE;
+  }
   cudaMemcpy(c, d_c, m * n * sizeof(float), cudaMemcpyDeviceToHost);
 
   if (print == 1) {
