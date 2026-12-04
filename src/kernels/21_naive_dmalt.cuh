@@ -406,13 +406,16 @@ __global__ void sgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
   }
 }
 
-// k40
+// k40, k41, k42
 template <const uint BM, const uint BN, const uint BK, const uint WM,
-          const uint WN, const uint TM, const uint TN>
+          const uint WN, const uint LM, const uint LN>
 __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
                                      float *B, float beta, float *C) {
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
+
+  constexpr uint TM = WM / LM;
+  constexpr uint TN = WM / LN;
 
   float threadResults[TM * TN] = {0.0};
   float regTM[TM] = {0.0};
@@ -423,27 +426,26 @@ __global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
 
   const uint iWarp = threadIdx.x / 32;
   // warp grid is BN / WN x BM / WM
-  const uint wN = BN / WN; // number of warp tiles in a block tile along N; =4
+  const uint wN = BN / WN; // number of warp tiles in a block tile along N
   const uint wCol = iWarp % wN;
   const uint wRow = iWarp / wN;
 
   const uint iLane = threadIdx.x % 32;
-  // lanes are organized as a 8 x 4 block
-  const uint LN = 4;
   const uint lRow = iLane / LN;
   const uint lCol = iLane % LN;
 
-  const uint innerColA = threadIdx.x % (BK / 4);
-  const uint innerRowA = threadIdx.x / (BK / 4);
-  const uint innerColB = threadIdx.x % (BN / 4);
-  const uint innerRowB = threadIdx.x / (BN / 4);
+  constexpr uint ls = 4; // load stride
+  constexpr uint ltN =
+      WN / ls / LN; // num of lane tiles in a warp tile along N; =4
+
+  const uint innerColA = threadIdx.x % (BK / ls);
+  const uint innerRowA = threadIdx.x / (BK / ls);
+  const uint innerColB = threadIdx.x % (BN / ls);
+  const uint innerRowB = threadIdx.x / (BN / ls);
 
   A += bkRow * K * BM;
   B += bkCol * BN;
   C += bkRow * N * BM + bkCol * BN;
-  constexpr uint ls = 4; // load stride
-  constexpr uint ltN =
-      WN / ls / LN; // num of lane tiles in a warp tile along N; =2
 
   constexpr uint globalLoadIter = BK * TN * TM / BN / ls;
 

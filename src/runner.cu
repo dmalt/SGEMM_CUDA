@@ -506,14 +506,15 @@ void runSgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
 void runSgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
                              float *B, float beta, float *C) {
   const uint BK = 8;
-  const uint TM = 8;
-  const uint TN = 8;
+  const uint LM = 8;
+  const uint LN = 4;
+  static_assert(LM * LN == 32, "Lane tile must be exactly 32 elements (warp)");
   const uint BM = 128;
   const uint BN = 128;
   constexpr uint WM = 64;
   constexpr uint WN = 32;
   dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
-  dim3 blockDim((BM * BN) / (TM * TN));
+  dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
   sgemmWarptilingDmalt<BM, BN, BK, WM, WN, TM, TN>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
@@ -521,14 +522,15 @@ void runSgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
 void runSgemmWarptilingWideBKDmalt(int M, int N, int K, float alpha, float *A,
                                    float *B, float beta, float *C) {
   const uint BK = 16;
-  const uint TM = 8;
-  const uint TN = 8;
+  const uint LM = 8;
+  const uint LN = 4;
+  static_assert(LM * LN == 32, "Lane tile must be exactly 32 elements (warp)");
   const uint BM = 128;
   const uint BN = 128;
   constexpr uint WM = 64;
   constexpr uint WN = 32;
   dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
-  dim3 blockDim((BM * BN) / (TM * TN));
+  dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
   sgemmWarptilingDmalt<BM, BN, BK, WM, WN, TM, TN>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
@@ -537,15 +539,18 @@ void runSgemmWarptilingWideWarptileDmalt(int M, int N, int K, float alpha,
                                          float *A, float *B, float beta,
                                          float *C) {
   const uint BK = 16;
-  const uint TM = 8;
-  const uint TN = 16;
+  // lane tile is one subtile of a warptile. It's how the lanes of one
+  // warp are organized for the fixed 'when' indices
+  const uint LM = 8;
+  const uint LN = 4;
+  static_assert(LM * LN == 32, "Lane tile must be exactly 32 elements (warp)");
   const uint BM = 128;
   const uint BN = 128;
   constexpr uint WM = 64;
   constexpr uint WN = 64;
   dim3 gridDim(CEIL_DIV(N, BN), CEIL_DIV(M, BM));
-  dim3 blockDim((BM * BN) / (TM * TN));
-  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, TM, TN>
+  dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
+  sgemmWarptilingDmalt<BM, BN, BK, WM, WN, LM, LN>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
