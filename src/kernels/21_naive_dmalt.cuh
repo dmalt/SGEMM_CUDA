@@ -408,9 +408,12 @@ __global__ void sgemmResolveBankConflictsDmalt(int M, int N, int K, float alpha,
 
 // k40, k41, k42
 template <const uint BM, const uint BN, const uint BK, const uint WM,
-          const uint WN, const uint LM, const uint LN>
-__global__ void sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A,
-                                     float *B, float beta, float *C) {
+          const uint WN, const uint LM, const uint LN,
+          const uint MIN_BLOCKS = 1>
+__global__ void __launch_bounds__((BM * BN) / ((WM / LM) * (WN / LN)),
+                                  MIN_BLOCKS)
+    sgemmWarptilingDmalt(int M, int N, int K, float alpha, float *A, float *B,
+                         float beta, float *C) {
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
 
